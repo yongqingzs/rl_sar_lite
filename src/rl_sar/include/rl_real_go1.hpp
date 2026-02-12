@@ -106,6 +106,8 @@ private:
     // realtime buffer for cmd_vel
     realtime_tools::RealtimeBuffer<geometry_msgs::msg::Twist> buffer_;
     int twist_count = 0;
+    int cmd = 0;
+    std::mutex cmd_mutex;
 
     geometry_msgs::msg::Twist cmd_vel;
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr cmd_vel_subscriber;

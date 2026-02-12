@@ -196,17 +196,19 @@ void RL_Real::GetState(RobotState<float> *state)
         last_command_ = this->control_input.command;
         std::cout << LOGGER::INFO << "Control command changed to: " << last_command_ << std::endl;
 
-        int cmd = last_command_;
-        if (cmd == 1)
-            this->control.current_keyboard = Input::Keyboard::Num9;
-        else if (cmd == 2)
-            this->control.current_keyboard = Input::Keyboard::Num0;
-        else if (cmd == 3)
-            this->control.current_keyboard = Input::Keyboard::Num1;
-        else if (cmd == 4)
-            this->control.current_keyboard = Input::Keyboard::Num2;
-        else if (cmd == 5)
-            this->control.current_keyboard = Input::Keyboard::Num3;
+        {
+            std::unique_lock<std::mutex> lock(this->cmd_mutex);
+            cmd = last_command_;
+            std::cout << std::endl << "last_command_ = " << last_command_  << ",  cmd = " << cmd << std::endl;
+            if (cmd == 1)
+                this->control.current_keyboard = Input::Keyboard::Num9;
+            else if (cmd == 2)
+                this->control.current_keyboard = Input::Keyboard::Num0;
+            else if (cmd == 3)
+                this->control.current_keyboard = Input::Keyboard::Num1;
+            else if (cmd == 4)
+                this->control.current_keyboard = Input::Keyboard::Num2;
+        }
 
         this->control.x = 0;
         this->control.y = 0;
@@ -286,11 +288,11 @@ void RL_Real::SetCommand(const RobotCommand<float> *command)
     // Print all states and commands every 1 second
     auto now = std::chrono::steady_clock::now();
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - this->last_print_time);
-    if (elapsed.count() >= 1000)
-    {
-        this->PrintDebugInfo(command);
-        this->last_print_time = now;
-    }
+    // if (elapsed.count() >= 1000)
+    // {
+    //     this->PrintDebugInfo(command);
+    //     this->last_print_time = now;
+    // }
 
     // Prepare command vectors with joint mapping
     std::vector<float> joint_positions(12, 0.0f);
@@ -333,9 +335,22 @@ void RL_Real::RunModel()
         this->episode_length_buf += 1;
         this->obs.ang_vel = this->robot_state.imu.gyroscope;
 #if defined(USE_ROS2) && defined(USE_ROS)
-        if (buffer_.readFromRT() == nullptr || twist_count <= 0)
+        
+        bool use_cmd_ctrl = false;
+        {
+            std::unique_lock<std::mutex> lock(this->cmd_mutex);
+            if (cmd == 6 || cmd == 7)
+                use_cmd_ctrl = true;
+        }
+        if ((buffer_.readFromRT() == nullptr || twist_count <= 0) || !use_cmd_ctrl)
         {
             this->obs.commands = {this->control.x, this->control.y, this->control.yaw};
+            std::cout << std::endl << "commands: " << this->control.x << ", " << this->control.y << ", " << this->control.yaw << std::endl;
+            if (buffer_.readFromRT() != nullptr || twist_count > 0)
+            {
+                buffer_.reset();
+                std::cout << std::endl << "now is Manual, cleaning the remainder cmd quene" << std::endl;
+            }
         }
         else
         {
