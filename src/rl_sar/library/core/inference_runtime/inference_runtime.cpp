@@ -108,8 +108,21 @@ std::vector<float> TorchModel::forward(const std::vector<std::vector<float>>& in
         // Ensure single-threaded execution (critical for performance!)
         torch::set_num_threads(1);
 
-        // Execute forward inference
-        auto output = model_.forward({input_tensor}).toTensor();
+        // Execute forward inference; some CTS models return a tuple whose
+        // first element is the actual tensor, so we need to unwrap it.
+        auto iv = model_.forward({input_tensor});
+        torch::Tensor output;
+        if (iv.isTensor()) {
+            output = iv.toTensor();
+        } else if (iv.isTuple()) {
+            auto elems = iv.toTuple()->elements();
+            if (elems.empty() || !elems[0].isTensor()) {
+                throw std::runtime_error("Torch inference error: tuple output does not contain tensor");
+            }
+            output = elems[0].toTensor();
+        } else {
+            throw std::runtime_error(std::string("Torch inference error: Expected Tensor but got ") + iv.tagKind());
+        }
 
         // Convert output tensor to vector
         return torch_to_vector(output);

@@ -55,8 +55,6 @@ himloco_**/
 my_unitree_**/
 np3o/
 cts/
-dwq_alpha/
-dwq_genesis/
 policy**_**.pt
 him**_**.pt
 dwq**_**.pt
@@ -64,6 +62,7 @@ himloco1/
 rapid/
 ahim**.pt
 amp**.pt
+dwq_**/
 
 # !no
 !src/rl_sar/library/thirdparty/third_ws/control_input_msgs/package.xml
